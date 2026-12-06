@@ -225,3 +225,72 @@ classDiagram
         +getPieceAt(int row, int col) Piece
         +isEmpty(Position pos) boolean
         +isFull() boolean
+        +countPieces(Piece piece) int
+    }
+
+    class Board {
+        +placePiece(Piece piece, Position pos) void
+        +removePiece(Position pos) void
+        +movePiece(Position from, Position to) void
+    }
+
+    class MoveRule {
+        <<interface>>
+        +execute(Board board, Piece piece, Move move) void
+        +requiresRow() boolean
+        +requiresOrigin() boolean
+    }
+
+    class MovementRule {
+        <<abstract>>
+        -CaptureRule captureRule
+        +execute(Board board, Piece piece, Move move) void
+        #isValidStep(int dr, int dc, boolean supportsJump)* boolean
+        #getInvalidStepMessage()* String
+    }
+
+    class CaptureRule {
+        <<interface>>
+        +applyCapture(Board board, Piece piece, Move move) void
+        +supportsJump() boolean
+    }
+
+    class WinCondition {
+        <<interface>>
+        +hasWon(BoardView board, Player currentPlayer, List~Player~ players) boolean
+    }
+
+    class DrawCondition {
+        <<interface>>
+        +isDraw(BoardView board, List~Player~ players) boolean
+    }
+
+    Main ..> BoardGUI : inicia GUI
+    Main ..> GameLoader : usa
+    Main ..> ConsoleUI : inicia terminal
+    BoardGUI --> GameLoader : carrega jogos
+    BoardGUI --> Game : interage
+    BoardGUI ..> BoardView : consulta
+    GameLoader --> ConfigValidator : valida
+    GameLoader --> RuleRegistry : cria regras
+    GameLoader ..> Game : instancia
+    ConsoleUI ..> Game : interage
+    ConsoleUI ..> BoardView : consulta
+    BoardView <|.. Board : implementa
+    Game *-- Board : possui
+    Game --> MoveRule : delega jogada
+    Game --> WinCondition : verifica vitória
+    Game --> DrawCondition : verifica empate
+    MoveRule <|.. FreePositioningRule
+    MoveRule <|.. GravityPositioningRule
+    MoveRule <|.. MovementRule
+    MovementRule <|-- AdjacentMovementRule
+    MovementRule <|-- DiagonalMovementRule
+    MovementRule --> CaptureRule : aplica
+    CaptureRule <|.. NoCaptureRule
+    CaptureRule <|.. JumpCaptureRule
+    CaptureRule <|.. ReplaceCaptureRule
+    WinCondition <|.. LineWinCondition
+    WinCondition <|.. EliminationWinCondition
+    WinCondition <|.. ReachPositionWinCondition
+    DrawCondition <|.. BoardFullDrawCondition
