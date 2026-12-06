@@ -1,0 +1,26 @@
+{
+  "game": "Corrida de Tabuleiro",
+  "board": {
+    "rows": 5,
+    "columns": 5,
+    "initialSetup": [
+      ["A", "A", "A", "A", "A"],
+      [".", ".", ".", ".", "."],
+      [".", ".", ".", ".", "."],
+      [".", ".", ".", ".", "."],
+      ["V", "V", "V", "V", "V"]
+    ]
+  },
+  "players": {
+    "count": 2,
+    "names": ["Time Azul", "Time Vermelho"],
+    "symbols": ["A", "V"]
+  },
+  "rules": {
+    "movement": "ADJACENT_MOVEMENT",
+    "capture": "NONE",
+    "winCondition": {
+      "type": "REACH_POSITION"
+    }
+  }
+}
