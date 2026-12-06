@@ -1,9 +1,7 @@
 package model;
 
-/**
- * Representa uma posição no tabuleiro
- * conversão 0,1,2 pra 1,2,3 feita na interface
- */
+import java.util.Objects;
+
 public class Position {
 
     private final int row;
@@ -21,4 +19,22 @@ public class Position {
     public int getColumn() {
         return column;
     }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Position)) {
+            return false;
+        }
+        Position other = (Position) o;
+        return row == other.row && column == other.column;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(row, column);
+    }
 }
+
