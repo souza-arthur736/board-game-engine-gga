@@ -1,8 +1,7 @@
 package model;
 
-/**
- * Representa o jogador com nome e peça
- */
+import java.util.Objects;
+
 public class Player {
 
     private final String name;
@@ -19,5 +18,22 @@ public class Player {
 
     public Piece getPiece() {
         return piece;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Player)) {
+            return false;
+        }
+        Player other = (Player) o;
+        return Objects.equals(name, other.name) && Objects.equals(piece, other.piece);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, piece);
     }
 }
