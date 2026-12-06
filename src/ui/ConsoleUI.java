@@ -2,10 +2,17 @@ package ui;
 
 import exception.InvalidMoveException;
 import exception.InvalidPositionException;
-import model.*;
+import model.BoardView;
+import model.Game;
+import model.GameState;
+import model.Move;
+import model.Piece;
+import model.Player;
+import model.Position;
 
 import java.util.InputMismatchException;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 public class ConsoleUI {
@@ -33,8 +40,10 @@ public class ConsoleUI {
                 }
                 System.out.println("Opção inválida. Escolha entre 1 e " + gameFiles.size() + ".");
             } catch (InputMismatchException e) {
-                System.out.println("Entrada invalida. Digite apenas numeros.");
+                System.out.println("Entrada inválida. Digite apenas números.");
                 scanner.nextLine();
+            } catch (NoSuchElementException e) {
+                return -1;
             }
         }
     }
@@ -48,20 +57,37 @@ public class ConsoleUI {
             System.out.println(current.getName() + " (" + current.getPiece().getSymbol() + ")");
 
             try {
-                int row = 0;
-                if (game.getMoveRule().requiresRow()) {
-                    System.out.print("Informe a linha: ");
-                    row = scanner.nextInt() - 1;
+                Move move;
+                if (game.getMoveRule().requiresOrigin()) {
+                    System.out.print("Informe a linha de origem: ");
+                    int fromRow = scanner.nextInt() - 1;
+                    System.out.print("Informe a coluna de origem: ");
+                    int fromCol = scanner.nextInt() - 1;
+                    System.out.print("Informe a linha de destino: ");
+                    int toRow = scanner.nextInt() - 1;
+                    System.out.print("Informe a coluna de destino: ");
+                    int toCol = scanner.nextInt() - 1;
+                    move = new Move(new Position(fromRow, fromCol), new Position(toRow, toCol));
+                } else {
+                    int row = 0;
+                    if (game.getMoveRule().requiresRow()) {
+                        System.out.print("Informe a linha: ");
+                        row = scanner.nextInt() - 1;
+                    }
+                    System.out.print("Informe a coluna: ");
+                    int col = scanner.nextInt() - 1;
+                    move = new Move(new Position(row, col));
                 }
-                System.out.print("Informe a coluna: ");
-                int col = scanner.nextInt() - 1;
 
-                game.playTurn(new Position(row, col));
+                game.playTurn(move);
             } catch (InputMismatchException e) {
-                System.out.println("\n[ERRO] Por favor, informe apenas numeros inteiros.\n");
+                System.out.println("\n[ERRO] Por favor, informe apenas números inteiros.\n");
                 scanner.nextLine();
+            } catch (NoSuchElementException e) {
+                System.out.println("\nEntrada encerrada. Partida interrompida.");
+                return;
             } catch (InvalidMoveException | InvalidPositionException e) {
-                System.out.println("\n[JOGADA INVALIDA] " + e.getMessage() + "\n");
+                System.out.println("\n[JOGADA INVÁLIDA] " + e.getMessage() + "\n");
             }
         }
 
@@ -81,24 +107,24 @@ public class ConsoleUI {
         System.out.println("Jogo: " + game.getName());
     }
 
-    private void printBoard(Board board) {
+    private void printBoard(BoardView board) {
         int rows = board.getRows();
         int cols = board.getColumns();
 
-        System.out.print("    ");
+        System.out.print("     ");
         for (int c = 1; c <= cols; c++) {
-            System.out.print(c + "   ");
+            System.out.printf("%-4d", c);
         }
         System.out.println();
 
         for (int r = 0; r < rows; r++) {
-            System.out.print("  +");
+            System.out.print("   +");
             for (int c = 0; c < cols; c++) {
                 System.out.print("---+");
             }
             System.out.println();
 
-            System.out.print((r + 1) + " |");
+            System.out.printf("%2d |", r + 1);
             for (int c = 0; c < cols; c++) {
                 Piece p = board.getPieceAt(r, c);
                 char symbol = (p != null) ? p.getSymbol() : ' ';
@@ -107,7 +133,7 @@ public class ConsoleUI {
             System.out.println();
         }
 
-        System.out.print("  +");
+        System.out.print("   +");
         for (int c = 0; c < cols; c++) {
             System.out.print("---+");
         }
