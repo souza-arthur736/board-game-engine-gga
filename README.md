@@ -4,19 +4,31 @@
 * Arthur de Souza Bezerra
 * Gabriel de Oliveira Guedes
 
-Motor genérico e extensível para jogos de tabuleiro em terminal desenvolvido em Java, aplicando os conceitos de Programação Orientada a Objetos (POO) para a disciplina de Linguagem de Programação Orientada a Objetos (LPOO).
+Motor genérico e extensível para jogos de tabuleiro desenvolvido em Java com **Interface Gráfica (Swing)** e suporte a **Terminal (`--console`)**, aplicando os conceitos de Programação Orientada a Objetos (POO) para a disciplina de Linguagem de Programação Orientada a Objetos (LPOO).
 
 > *Nota: A estruturação e revisão deste arquivo `README.md` foram elaboradas com o auxílio de Inteligência Artificial.*
 
 ---
 
-## Objetivo do Projeto (Checkpoint 2)
+## Objetivo do Projeto (Entrega Final)
 
-Evoluir a implementação inicial para uma **Game Engine** capaz de separar o núcleo de execução das regras específicas de cada jogo. A partir de arquivos de configuração externos no formato `.json`, a aplicação instancia dinamicamente o tabuleiro, os jogadores, as regras de movimentação e as condições de vitória por meio de interfaces e polimorfismo, permitindo executar múltiplos jogos sem alterar o código-fonte da Engine.
+Consolidar uma **Game Engine** extensível capaz de separar completamente o núcleo de execução das regras específicas de cada jogo. A partir de arquivos de configuração externos no formato `.json` (interpretados com **Gson**), a aplicação instancia dinamicamente o tabuleiro, o estado inicial, os jogadores, as regras de posicionamento/movimentação, captura e condições de vitória e empate por meio de interfaces, herança, polimorfismo e registro de fábricas (`RuleRegistry`), permitindo adicionar novos jogos apenas com novos arquivos `.json`, sem alterar o código-fonte da Engine.
 
 ### Jogos Suportados Atualmente
 * **Jogo da Velha (`games/jogo_da_velha.json`):** Tabuleiro $3 \times 3$, posicionamento livre (`FREE_POSITIONING`) e vitória por alinhamento de 3 peças (`ALIGNMENT`).
-* **Connect Four (`games/connect_four.json`):** Tabuleiro $6 \times 7$, posicionamento com efeito de gravidade (`GRAVITY_POSITIONING`) e vitória por alinhamento de 4 peças (`ALIGNMENT`).
+* **Connect Four (`games/connect_four.json`):** Tabuleiro $6 \times 7$, posicionamento com gravidade (`GRAVITY_POSITIONING`) e vitória por alinhamento de 4 peças (`ALIGNMENT`).
+* **Damas Simplificada (`games/damas_simplificada.json`):** Tabuleiro $6 \times 6$ com configuração inicial (`initialSetup`), movimento diagonal (`DIAGONAL_MOVEMENT`), captura por salto (`JUMP_CAPTURE`) e vitória por eliminação (`ELIMINATION`).
+* **Corrida de Tabuleiro (`games/corrida_tabuleiro.json`):** Tabuleiro $5 \times 5$ com configuração inicial, movimento adjacente (`ADJACENT_MOVEMENT`) e vitória ao alcançar o lado oposto (`REACH_POSITION`).
+
+---
+
+## Justificativa da Arquitetura
+
+* **Leitura Direta com Gson (`JsonParser` + `ConfigValidator`):** O `GameLoader` utiliza o `JsonParser` do Gson para validar a sintaxe JSON sem precisar de classes anêmicas intermediárias, delegando ao `ConfigValidator` a validação semântica antes da partida começar.
+* **Encapsulamento com `BoardView`:** As interfaces externas (`BoardGUI` e `ConsoleUI`) recebem `BoardView` em vez de `Board`, impedindo alterações diretas na matriz do tabuleiro fora do fluxo controlado por `Game.playTurn(Move)`.
+* **Separação entre Estado e Regras (`model` vs `rulesconditions`):** As entidades da partida ficam isoladas em `model/`, enquanto todas as regras de movimentação, captura, vitória e empate ficam em `rulesconditions/`.
+* **Herança + Template Method (`MovementRule`):** As regras de movimentação (`AdjacentMovementRule` e `DiagonalMovementRule`) herdam da classe abstrata `MovementRule`, que centraliza validação de origem, limites, posse da peça e aplicação de `CaptureRule`, delegando apenas a regra geométrica (`isValidStep`) às subclasses.
+* **Polimorfismo e Extensibilidade (`MoveRule`, `CaptureRule`, `WinCondition`, `DrawCondition`, `RuleRegistry`):** `Game` interage exclusivamente com interfaces, enquanto `RuleRegistry` mapeia chaves do JSON para fábricas funcionais sem blocos `switch` acoplados a jogos específicos.
 
 ---
 
@@ -26,28 +38,49 @@ Evoluir a implementação inicial para uma **Game Engine** capaz de separar o n�
 board-game-engine-gga-main/
 ├── games/                                      # Arquivos de configuração dos jogos
 │   ├── connect_four.json
+│   ├── corrida_tabuleiro.json
+│   ├── damas_simplificada.json
 │   └── jogo_da_velha.json
+├── lib/                                        # Dependências externas
+│   └── gson-2.11.0.jar
 └── src/
-    ├── Main.java                               # Ponto de entrada: lista os jogos e inicia a Engine
+    ├── Main.java                               # Ponto de entrada: inicia GUI ou modo --console
     ├── exception/                              # Exceções personalizadas
-    │   ├── InvalidConfigurationException.java  # Erros de validação ou leitura do JSON
-    │   ├── InvalidMoveException.java           # Jogadas que violam as regras do jogo
-    │   └── InvalidPositionException.java       # Coordenadas fora dos limites do tabuleiro
-    ├── loader/                                 # Camada de interpretação de configuração
-    │   └── GameLoader.java                     # Lê o JSON e monta os objetos da partida
-    ├── model/                                  # Núcleo e regras de domínio da Engine
+    │   ├── InvalidConfigurationException.java
+    │   ├── InvalidMoveException.java
+    │   └── InvalidPositionException.java
+    ├── loader/                                 # Interpretação, validação e registro de regras
+    │   ├── ConfigValidator.java
+    │   ├── GameLoader.java
+    │   └── RuleRegistry.java
+    ├── model/                                  # Entidades e estado central da partida
     │   ├── Board.java
-    │   ├── FreePositioningRule.java
+    │   ├── BoardView.java
     │   ├── Game.java
     │   ├── GameState.java
-    │   ├── GravityPositioningRule.java
-    │   ├── LineWinCondition.java
-    │   ├── MoveRule.java
+    │   ├── Move.java
     │   ├── Piece.java
     │   ├── Player.java
-    │   ├── Position.java
+    │   └── Position.java
+    ├── rulesconditions/                        # Regras de movimento, captura, vitória e empate
+    │   ├── AdjacentMovementRule.java
+    │   ├── BoardFullDrawCondition.java
+    │   ├── CaptureRule.java
+    │   ├── DiagonalMovementRule.java
+    │   ├── DrawCondition.java
+    │   ├── EliminationWinCondition.java
+    │   ├── FreePositioningRule.java
+    │   ├── GravityPositioningRule.java
+    │   ├── JumpCaptureRule.java
+    │   ├── LineWinCondition.java
+    │   ├── MoveRule.java
+    │   ├── MovementRule.java
+    │   ├── NoCaptureRule.java
+    │   ├── ReachPositionWinCondition.java
+    │   ├── ReplaceCaptureRule.java
     │   └── WinCondition.java
-    └── ui/                                     # Interface de interação via console
+    └── ui/                                     # Interfaces com o usuário (GUI e Terminal)
+        ├── BoardGUI.java
         └── ConsoleUI.java
 ```
 
@@ -55,50 +88,84 @@ board-game-engine-gga-main/
 
 ## Como Compilar e Executar
 
-Certifique-se de estar na **raiz do projeto** (no mesmo nível das pastas `src/` e `games/`) e possuir o **JDK 17+** instalado.
+Certifique-se de estar na **raiz do projeto** (`board-game-engine-gga-main/`) e possuir o **JDK 17+** instalado.
 
 ### 1. Compilar o código-fonte
 ```bash
-javac -d bin src/*.java src/exception/*.java src/loader/*.java src/model/*.java src/ui/*.java
+javac -encoding UTF-8 -cp "lib/*" -d bin src/*.java src/exception/*.java src/loader/*.java src/model/*.java src/rulesconditions/*.java src/ui/*.java
 ```
 
 ### 2. Executar a Engine
-```bash
-java -cp bin Main
-```
 
-Ao iniciar, a Engine listará automaticamente os arquivos `.json` encontrados na pasta `games/` para que o usuário selecione qual jogo deseja iniciar.
+**Interface Gráfica (padrão):**
+- Linux / macOS:
+  ```bash
+  java -cp "bin:lib/*" Main
+  ```
+- Windows:
+  ```cmd
+  java -cp "bin;lib/*" Main
+  ```
+
+**Interface Gráfica carregando um `.json` específico:**
+- Linux / macOS:
+  ```bash
+  java -cp "bin:lib/*" Main games/damas_simplificada.json
+  ```
+- Windows:
+  ```cmd
+  java -cp "bin;lib/*" Main games/damas_simplificada.json
+  ```
+
+**Modo Terminal (`--console`):**
+- Linux / macOS:
+  ```bash
+  java -cp "bin:lib/*" Main --console
+  ```
+- Windows:
+  ```cmd
+  java -cp "bin;lib/*" Main --console
+  ```
 
 ---
 
 ## Formato do Arquivo de Configuração (`.json`)
 
-Novos jogos que utilizem regras já suportadas pela Engine podem ser adicionados criando um novo arquivo `.json` dentro da pasta `games/`:
-
 ```json
 {
   "game": "Nome do Jogo",
   "board": {
-    "rows": 3,
-    "columns": 3
+    "rows": 6,
+    "columns": 6,
+    "initialSetup": [
+      [".", "P", ".", "P", ".", "P"]
+    ]
   },
   "players": {
     "count": 2,
+    "names": ["Jogador A", "Jogador B"],
     "symbols": ["X", "O"]
   },
   "rules": {
     "placement": "FREE_POSITIONING",
+    "movement": "DIAGONAL_MOVEMENT",
+    "capture": "JUMP_CAPTURE",
     "winCondition": {
       "type": "ALIGNMENT",
-      "quantity": 3
-    }
+      "quantity": 3,
+      "targetRow": 0
+    },
+    "drawCondition": "BOARD_FULL"
   }
 }
 ```
 
-* **`placement` (Regra de Posicionamento):** `FREE_POSITIONING` ou `GRAVITY_POSITIONING`.
-* **`winCondition.type` (Condição de Vitória):** `ALIGNMENT` (com `quantity` indicando a sequência necessária para vencer).
-* Configurações inválidas (dimensões $\le 0$, regras inexistentes ou arquivos mal formatados) são interceptadas pela `InvalidConfigurationException`, exibindo uma mensagem amigável no terminal.
+* **`placement` (opcional se `movement` for informado):** `FREE_POSITIONING` (ou `EMPTY_POSITION`), `GRAVITY_POSITIONING`.
+* **`movement` (opcional se `placement` for informado):** `ADJACENT_MOVEMENT`, `DIAGONAL_MOVEMENT`.
+* **`capture` (opcional):** `NONE`, `JUMP_CAPTURE`, `REPLACE_CAPTURE`.
+* **`winCondition.type`:** `ALIGNMENT` (usa `quantity`), `ELIMINATION`, `REACH_POSITION` (`targetRow` opcional).
+* **`drawCondition` (opcional):** `BOARD_FULL` (padrão).
+* **`initialSetup` e `players.names`:** opcionais.
 
 ---
 
@@ -111,17 +178,31 @@ classDiagram
     }
 
     class GameLoader {
+        -ConfigValidator validator
+        -RuleRegistry ruleRegistry
         +loadFromFile(Path filePath) Game
-        -createMoveRule(String placementType) MoveRule
-        -createWinCondition(String winType, int quantity, int rows, int cols) WinCondition
+    }
+
+    class ConfigValidator {
+        +validate(JsonObject root) void
+    }
+
+    class RuleRegistry {
+        +createMoveRule(JsonObject rulesObj) MoveRule
+        +createWinCondition(JsonObject winObj, int rows, int cols) WinCondition
+        +createDrawCondition(JsonObject rulesObj) DrawCondition
+    }
+
+    class BoardGUI {
+        -GameLoader loader
+        -Game currentGame
+        +launch(Path initialGamePath) void
     }
 
     class ConsoleUI {
         -Scanner scanner
         +selectGame(List~String~ gameFiles) int
         +start(Game game) void
-        -printHeader(Game game) void
-        -printBoard(Board board) void
     }
 
     class Game {
@@ -130,114 +211,17 @@ classDiagram
         -List~Player~ players
         -MoveRule moveRule
         -WinCondition winCondition
-        -int currentPlayerIndex
-        -GameState state
-        -Player winner
-        +playTurn(Position targetPosition) void
-        +getName() String
-        +getBoard() Board
-        +getCurrentPlayer() Player
-        +getMoveRule() MoveRule
-        +getState() GameState
-        +getWinner() Player
+        -DrawCondition drawCondition
+        +playTurn(Move move) void
+        +getBoard() BoardView
+        +getPlayers() List~Player~
     }
 
-    class Board {
-        -int rows
-        -int columns
-        -Piece[][] grid
-        +placePiece(Piece piece, Position pos) void
+    class BoardView {
+        <<interface>>
+        +getRows() int
+        +getColumns() int
         +getPieceAt(Position pos) Piece
         +getPieceAt(int row, int col) Piece
         +isEmpty(Position pos) boolean
-        +isInsideBoard(Position pos) boolean
         +isFull() boolean
-    }
-
-    class Player {
-        -String name
-        -Piece piece
-        +getName() String
-        +getPiece() Piece
-    }
-
-    class Piece {
-        -char symbol
-        +getSymbol() char
-    }
-
-    class Position {
-        -int row
-        -int column
-        +getRow() int
-        +getColumn() int
-    }
-
-    class GameState {
-        <<enumeration>>
-        IN_PROGRESS
-        WON
-        DRAW
-    }
-
-    class MoveRule {
-        <<interface>>
-        +place(Board board, Piece piece, Position requested) void
-        +requiresRow() boolean
-    }
-
-    class FreePositioningRule {
-        +place(Board board, Piece piece, Position requested) void
-        +requiresRow() boolean
-    }
-
-    class GravityPositioningRule {
-        +place(Board board, Piece piece, Position requested) void
-        +requiresRow() boolean
-    }
-
-    class WinCondition {
-        <<interface>>
-        +hasWon(Board board, Piece piece) boolean
-    }
-
-    class LineWinCondition {
-        -int quantity
-        +hasWon(Board board, Piece piece) boolean
-    }
-
-    class InvalidConfigurationException {
-        <<exception>>
-    }
-
-    class InvalidMoveException {
-        <<exception>>
-    }
-
-    class InvalidPositionException {
-        <<exception>>
-    }
-
-    Main ..> GameLoader : usa
-    Main ..> ConsoleUI : usa
-    Main ..> InvalidConfigurationException : trata
-    GameLoader ..> Game : instancia
-    GameLoader ..> Board : instancia
-    GameLoader ..> Player : instancia
-    GameLoader ..> MoveRule : instancia
-    GameLoader ..> WinCondition : instancia
-    GameLoader ..> InvalidConfigurationException : lança
-    ConsoleUI ..> Game : interage
-    Game *-- Board : possui
-    Game o-- Player : gerencia
-    Game --> MoveRule : delega o posicionamento
-    Game --> WinCondition : verifica vitória
-    Game --> GameState : estado atual
-    Board o-- Piece : armazena
-    Player --> Piece : usa
-    MoveRule <|.. FreePositioningRule : implementa
-    MoveRule <|.. GravityPositioningRule : implementa
-    WinCondition <|.. LineWinCondition : implementa
-    Game ..> InvalidMoveException : lança
-    Board ..> InvalidPositionException : lança
-```
