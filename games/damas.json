@@ -1,0 +1,27 @@
+{
+  "game": "Damas",
+  "board": {
+    "rows": 6,
+    "columns": 6,
+    "initialSetup": [
+      [".", "P", ".", "P", ".", "P"],
+      ["P", ".", "P", ".", "P", "."],
+      [".", ".", ".", ".", ".", "."],
+      [".", ".", ".", ".", ".", "."],
+      [".", "B", ".", "B", ".", "B"],
+      ["B", ".", "B", ".", "B", "."]
+    ]
+  },
+  "players": {
+    "count": 2,
+    "names": ["Brancas", "Pretas"],
+    "symbols": ["B", "P"]
+  },
+  "rules": {
+    "movement": "DIAGONAL_MOVEMENT",
+    "capture": "JUMP_CAPTURE",
+    "winCondition": {
+      "type": "ELIMINATION"
+    }
+  }
+}
