@@ -3,8 +3,11 @@ package loader;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
 import exception.InvalidConfigurationException;
 import exception.InvalidMoveException;
 import exception.InvalidPositionException;
@@ -18,6 +21,8 @@ import rulesconditions.MoveRule;
 import rulesconditions.WinCondition;
 
 import java.io.IOException;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -38,20 +43,28 @@ public class GameLoader {
     public Game loadFromFile(Path filePath) throws InvalidConfigurationException {
         String content;
         try {
-            content = Files.readString(filePath);
+            content = Files.readString(filePath, StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new InvalidConfigurationException("Não foi possível ler o arquivo de configuração: " + filePath.getFileName(), e);
         }
 
+        if (content == null || content.isBlank()) {
+            throw new InvalidConfigurationException("O arquivo de configuração JSON está vazio.");
+        }
+
         JsonObject root;
         try {
-            JsonElement parsed = JsonParser.parseString(content);
-            if (!parsed.isJsonObject()) {
+            JsonReader reader = new JsonReader(new StringReader(content));
+            reader.setStrictness(Strictness.STRICT);
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (parsed == null || !parsed.isJsonObject()) {
                 throw new InvalidConfigurationException("O arquivo de configuração deve conter um objeto JSON na raiz.");
             }
             root = parsed.getAsJsonObject();
         } catch (JsonSyntaxException e) {
-            throw new InvalidConfigurationException("Arquivo JSON mal formatado: " + e.getMessage(), e);
+            throw new InvalidConfigurationException(formatJsonError(e));
+        } catch (JsonParseException e) {
+            throw new InvalidConfigurationException("Arquivo JSON mal formatado: verifique a sintaxe do arquivo.");
         }
 
         validator.validate(root);
@@ -89,6 +102,23 @@ public class GameLoader {
         DrawCondition drawCondition = ruleRegistry.createDrawCondition(rulesObj);
 
         return new Game(gameName, board, players, moveRule, winCondition, drawCondition);
+    }
+
+    private String formatJsonError(JsonSyntaxException e) {
+        String raw = e.getMessage() != null ? e.getMessage() : "";
+        if (raw.contains("EOFException") || raw.contains("End of input")) {
+            return "Arquivo JSON incompleto ou mal formatado: fim inesperado do arquivo (verifique chaves e colchetes fechados).";
+        }
+        if (raw.contains("Unterminated string")) {
+            return "Arquivo JSON mal formatado: texto com aspas não fechadas.";
+        }
+        if (raw.contains("Unterminated object") || raw.contains("Unterminated array")) {
+            return "Arquivo JSON mal formatado: falta vírgula ou fechamento de bloco.";
+        }
+        if (raw.contains("Expected name")) {
+            return "Arquivo JSON mal formatado: nome de campo ausente ou vírgula sobrando.";
+        }
+        return "Arquivo JSON mal formatado: verifique vírgulas, aspas e chaves na sintaxe do arquivo.";
     }
 
     private void applyInitialSetup(Board board, JsonArray setup, Map<Character, Piece> piecesBySymbol)
