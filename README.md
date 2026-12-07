@@ -17,7 +17,7 @@ Consolidar uma **Game Engine** extensível capaz de separar completamente o núc
 ### Jogos Suportados Atualmente
 * **Jogo da Velha (`games/jogo_da_velha.json`):** Tabuleiro $3 \times 3$, posicionamento livre (`FREE_POSITIONING`) e vitória por alinhamento de 3 peças (`ALIGNMENT`).
 * **Connect Four (`games/connect_four.json`):** Tabuleiro $6 \times 7$, posicionamento com gravidade (`GRAVITY_POSITIONING`) e vitória por alinhamento de 4 peças (`ALIGNMENT`).
-* **Damas Simplificada (`games/damas_simplificada.json`):** Tabuleiro $6 \times 6$ com configuração inicial (`initialSetup`), movimento diagonal (`DIAGONAL_MOVEMENT`), captura por salto (`JUMP_CAPTURE`) e vitória por eliminação (`ELIMINATION`).
+* **Damas Simplificada (`games/damas.json`):** Tabuleiro $6 \times 6$ com configuração inicial (`initialSetup`), movimento diagonal (`DIAGONAL_MOVEMENT`), captura por salto (`JUMP_CAPTURE`) e vitória por eliminação (`ELIMINATION`).
 * **Corrida de Tabuleiro (`games/corrida_tabuleiro.json`):** Tabuleiro $5 \times 5$ com configuração inicial, movimento adjacente (`ADJACENT_MOVEMENT`) e vitória ao alcançar o lado oposto (`REACH_POSITION`).
 
 ---
@@ -39,7 +39,7 @@ board-game-engine-gga-main/
 ├── games/                                      # Arquivos de configuração dos jogos
 │   ├── connect_four.json
 │   ├── corrida_tabuleiro.json
-│   ├── damas_simplificada.json
+│   ├── damas.json
 │   └── jogo_da_velha.json
 ├── lib/                                        # Dependências externas
 │   └── gson-2.11.0.jar
@@ -110,11 +110,11 @@ javac -encoding UTF-8 -cp "lib/*" -d bin src/*.java src/exception/*.java src/loa
 **Interface Gráfica carregando um `.json` específico:**
 - Linux / macOS:
   ```bash
-  java -cp "bin:lib/*" Main games/damas_simplificada.json
+  java -cp "bin:lib/*" Main games/damas.json
   ```
 - Windows:
   ```cmd
-  java -cp "bin;lib/*" Main games/damas_simplificada.json
+  java -cp "bin;lib/*" Main games/damas.json
   ```
 
 **Modo Terminal (`--console`):**
@@ -166,6 +166,16 @@ javac -encoding UTF-8 -cp "lib/*" -d bin src/*.java src/exception/*.java src/loa
 * **`winCondition.type`:** `ALIGNMENT` (usa `quantity`), `ELIMINATION`, `REACH_POSITION` (`targetRow` opcional).
 * **`drawCondition` (opcional):** `BOARD_FULL` (padrão).
 * **`initialSetup` e `players.names`:** opcionais.
+* **Combinações:** se `movement` e `placement` forem informados juntos, `movement` tem precedência. `ELIMINATION` e `REACH_POSITION` só fazem sentido com `movement` (em jogos de posicionamento, `ELIMINATION` encerraria a partida na primeira jogada).
+
+---
+
+## Limitações Conhecidas
+
+* **Empate:** apenas `BOARD_FULL` está implementada. Em jogos de movimento (Damas, Corrida) o tabuleiro não enche, portanto não há empate nem detecção de "sem movimentos possíveis".
+* **Damas simplificada:** as peças andam nas 4 diagonais, sem promoção a dama, sem captura obrigatória e sem salto múltiplo.
+* **Encapsulamento:** as interfaces recebem `BoardView`, mas `Game.getBoard()` devolve a própria instância de `Board`. Os métodos de alteração (`placePiece`, `removePiece`, `movePiece`) são públicos para que as regras, que ficam em outro pacote, possam usá-los.
+* **Entrada de jogadas:** `MoveRule` expõe `requiresRow()` e `requiresOrigin()` para que a interface saiba quais dados pedir ao jogador.
 
 ---
 
@@ -189,6 +199,7 @@ classDiagram
 
     class RuleRegistry {
         +createMoveRule(JsonObject rulesObj) MoveRule
+        +createCaptureRule(String captureType) CaptureRule
         +createWinCondition(JsonObject winObj, int rows, int cols) WinCondition
         +createDrawCondition(JsonObject rulesObj) DrawCondition
     }
@@ -212,15 +223,29 @@ classDiagram
         -MoveRule moveRule
         -WinCondition winCondition
         -DrawCondition drawCondition
+        -int currentPlayerIndex
+        -GameState state
+        -Player winner
         +playTurn(Move move) void
         +getBoard() BoardView
         +getPlayers() List~Player~
+        +getCurrentPlayer() Player
+        +getState() GameState
+        +getWinner() Player
+    }
+
+    class GameState {
+        <<enumeration>>
+        IN_PROGRESS
+        WON
+        DRAW
     }
 
     class BoardView {
         <<interface>>
         +getRows() int
         +getColumns() int
+        +isInsideBoard(Position pos) boolean
         +getPieceAt(Position pos) Piece
         +getPieceAt(int row, int col) Piece
         +isEmpty(Position pos) boolean
@@ -229,9 +254,30 @@ classDiagram
     }
 
     class Board {
+        -Piece[][] grid
         +placePiece(Piece piece, Position pos) void
         +removePiece(Position pos) void
         +movePiece(Position from, Position to) void
+    }
+
+    class Player {
+        -String name
+        -Piece piece
+    }
+
+    class Piece {
+        -char symbol
+    }
+
+    class Position {
+        -int row
+        -int column
+    }
+
+    class Move {
+        -Position from
+        -Position to
+        +hasOrigin() boolean
     }
 
     class MoveRule {
@@ -265,6 +311,10 @@ classDiagram
         +isDraw(BoardView board, List~Player~ players) boolean
     }
 
+    class InvalidConfigurationException
+    class InvalidMoveException
+    class InvalidPositionException
+
     Main ..> BoardGUI : inicia GUI
     Main ..> GameLoader : usa
     Main ..> ConsoleUI : inicia terminal
@@ -276,11 +326,19 @@ classDiagram
     GameLoader ..> Game : instancia
     ConsoleUI ..> Game : interage
     ConsoleUI ..> BoardView : consulta
+
     BoardView <|.. Board : implementa
     Game *-- Board : possui
+    Game o-- Player : jogadores
+    Game --> GameState : estado
     Game --> MoveRule : delega jogada
     Game --> WinCondition : verifica vitória
     Game --> DrawCondition : verifica empate
+    Game ..> Move : recebe
+    Board o-- Piece : grid
+    Player --> Piece : peça
+    Move --> Position : origem e destino
+
     MoveRule <|.. FreePositioningRule
     MoveRule <|.. GravityPositioningRule
     MoveRule <|.. MovementRule
@@ -294,3 +352,11 @@ classDiagram
     WinCondition <|.. EliminationWinCondition
     WinCondition <|.. ReachPositionWinCondition
     DrawCondition <|.. BoardFullDrawCondition
+
+    Exception <|-- InvalidConfigurationException
+    Exception <|-- InvalidMoveException
+    Exception <|-- InvalidPositionException
+    GameLoader ..> InvalidConfigurationException : lança
+    MoveRule ..> InvalidMoveException : lança
+    Board ..> InvalidPositionException : lança
+```
