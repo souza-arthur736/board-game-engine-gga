@@ -53,12 +53,16 @@ public class RuleRegistry {
         registerMovementRule("DIAGONAL_MOVEMENT", capture -> new DiagonalMovementRule(capture));
 
         registerCaptureRule("NONE", () -> new NoCaptureRule());
+        registerCaptureRule("NO_CAPTURE", () -> new NoCaptureRule());
         registerCaptureRule("JUMP_CAPTURE", () -> new JumpCaptureRule());
         registerCaptureRule("REPLACE_CAPTURE", () -> new ReplaceCaptureRule());
 
         registerWinCondition("ALIGNMENT", (config, rows, cols) -> {
             Integer quantity = ConfigValidator.getOptionalInt(config, "quantity");
-            if (quantity == null || quantity <= 1 || quantity > Math.max(rows, cols)) {
+            if (quantity == null) {
+                throw new InvalidConfigurationException("A condição de vitória 'ALIGNMENT' exige o campo numérico 'quantity'.");
+            }
+            if (quantity <= 1 || quantity > Math.max(rows, cols)) {
                 throw new InvalidConfigurationException("Quantidade para vitória (" + quantity + ") incompatível com o tabuleiro.");
             }
             return new LineWinCondition(quantity);
@@ -110,7 +114,7 @@ public class RuleRegistry {
 
     public MoveRule createMoveRule(JsonObject rulesObj) throws InvalidConfigurationException {
         String movementType = ConfigValidator.getOptionalString(rulesObj, "movement");
-        if (movementType != null && !movementType.isBlank()) {
+        if (movementType != null && !movementType.isBlank() && !"NONE".equalsIgnoreCase(movementType.trim())) {
             Function<CaptureRule, MoveRule> factory = movementRules.get(movementType.trim().toUpperCase());
             if (factory == null) {
                 throw new InvalidConfigurationException("Regra de movimentação '" + movementType + "' não reconhecida pela Engine.");
